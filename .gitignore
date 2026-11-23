@@ -3,3 +3,4 @@ build/
 dist/scripts/*.asi
 dist/dinput8.dll
 *.zip
+*.zip.sha256

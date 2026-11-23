@@ -32,7 +32,6 @@ static DWORD WINAPI worker(void*) {
     core::log("ready");
     int n = 0;
     for (;;) {
-        if (core::cfg.menu) input::pollPads(); // the gamepads are read here, never inside Present
         if (n++ % 5 == 0) { races::tick(); opponents::tick(); }
         Sleep(50);
     }

@@ -17,11 +17,30 @@ static volatile bool g_block = false;
 void block(bool on) { g_block = on; }
 
 // ---------------------------------------------------------------- XInput
+// ARO does not read the pads itself. The game already calls XInputGetState every frame, so these
+// wrappers remember the real answer (for L3+R3 and the release guard) and only hide it from the
+// game while the menu is open. No worker polling and no extra driver calls.
 typedef DWORD(WINAPI* XGetStateFn)(DWORD, XINPUT_STATE*);
 static XGetStateFn oXGetState;
 
+static volatile bool g_padThere[4];
+static volatile LONG g_padBits[4];        // buttons (low word) and both triggers, so one atomic read
+
+static void rememberPad(DWORD i, DWORD r, const XINPUT_STATE* s) {
+    if (i > 3) return;
+    if (r == ERROR_SUCCESS && s) {
+        g_padBits[i] = (LONG)s->Gamepad.wButtons | ((LONG)s->Gamepad.bLeftTrigger << 16) |
+                       ((LONG)s->Gamepad.bRightTrigger << 24);
+        g_padThere[i] = true;
+    } else {
+        g_padBits[i] = 0;
+        g_padThere[i] = false;
+    }
+}
+
 static DWORD WINAPI hkXGetState(DWORD i, XINPUT_STATE* s) {
     DWORD r = oXGetState(i, s);
+    rememberPad(i, r, s);
     if (g_block && r == ERROR_SUCCESS && s) memset(&s->Gamepad, 0, sizeof s->Gamepad);
     return r;
 }
@@ -30,41 +49,9 @@ static DWORD WINAPI hkXGetState(DWORD i, XINPUT_STATE* s) {
 static XGetStateFn oXGetStateEx;
 static DWORD WINAPI hkXGetStateEx(DWORD i, XINPUT_STATE* s) {
     DWORD r = oXGetStateEx(i, s);
+    rememberPad(i, r, s);
     if (g_block && r == ERROR_SUCCESS && s) memset(&s->Gamepad, 0, sizeof s->Gamepad);
     return r;
-}
-
-// Asking XInput about an empty controller slot is slow on Windows (it goes looking for the device),
-// so a slot that had no pad is only checked again every 2 seconds.
-//
-// The pads are read by the worker thread (pollPads) and the menu reads that cache. Doing it here,
-// about 20x a second, is enough for L3+R3 and the release guard, and it keeps Present out of the
-// driver: a gamepad that takes a millisecond to answer (a virtual one from DS4Windows, Steam Input
-// or reWASD) would otherwise cost a frame every single frame.
-static DWORD g_padRetry[4];
-static volatile bool g_padThere[4];
-static volatile LONG g_padBits[4];        // buttons (low word) and both triggers, so one atomic read
-
-static bool padRead(int index, XINPUT_STATE* out, bool* queried) {
-    if (queried) *queried = false;
-    if (!oXGetState || index < 0 || index > 3) return false;
-    DWORD now = GetTickCount();
-    if (g_padRetry[index] && now - g_padRetry[index] < 2000) return false;
-    if (queried) *queried = true;
-    if (oXGetState((DWORD)index, out) == ERROR_SUCCESS) { g_padRetry[index] = 0; return true; }
-    g_padRetry[index] = now ? now : 1;
-    return false;
-}
-
-void pollPads() {
-    for (int i = 0; i < 4; i++) {
-        XINPUT_STATE s;
-        bool ok = padRead(i, &s, nullptr);
-        if (ok) g_padBits[i] = (LONG)s.Gamepad.wButtons | ((LONG)s.Gamepad.bLeftTrigger << 16) |
-                               ((LONG)s.Gamepad.bRightTrigger << 24);
-        else g_padBits[i] = 0;
-        g_padThere[i] = ok;
-    }
 }
 
 bool padCached(int index, WORD* buttons, BYTE* left, BYTE* right) {

@@ -39,10 +39,11 @@ there. ARO keeps a message that keeps coming back for 10 s, logs what it is wait
 (`DebugSpawnWait=1` plus `Log=1`) and then gives that racer a car the race already has.
 
 ## Per-frame work (Windows fps reports)
-- Gamepads are read once by the worker thread (`input::pollPads`, 20x a second, empty slots retried
-  every 2 s) and the menu reads that cache. `XInputGetState` on an empty slot searches for a device
-  (~0.5-2 ms on Windows), and a virtual pad from DS4Windows/Steam Input/reWASD can be just as slow,
-  so it must never be called from `Present`. This is the v1.3 FPS fix (still needs a Windows check).
+- ARO never reads the gamepad itself. The game already calls `XInputGetState` every frame, so the
+  wrapper remembers the real answer (`rememberPad`) for L3+R3 and the release guard, then hides it
+  from the game while the menu is open. This keeps both the old per-frame read in `Present` and the
+  worker polling out of the driver; an empty slot or a virtual pad from DS4Windows/Steam Input/reWASD
+  can take 1-2 ms and must not be called from `Present`. Still needs a Windows check.
 - After the menu closes the release guard used to call `GetAsyncKeyState` for every virtual key,
   every frame. It now uses the DirectInput keyboard cache ARO already keeps plus five mouse-button
   checks.

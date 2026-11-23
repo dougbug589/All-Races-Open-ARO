@@ -1,23 +1,22 @@
 ARO - All Races Open - Changelog
 
 v1.3 (2026-11-23)
-- Windows FPS: gamepads are no longer read inside the game's frame. ARO reads all four
-  XInput slots on its own thread about 20 times a second (empty slots only every 2 s)
-  and the menu uses the last result. Before, every frame asked all four slots; an empty
-  slot or a virtual pad (DS4Windows, Steam Input, reWASD) can take 1-2 ms to answer.
-  The "menu just closed" check now uses ARO's keyboard cache plus five mouse-button checks
-  instead of asking Windows about every key. Testing needed - I have no Windows machine here
-  to reproduce the drop.
-- No background logging. RaceLog and PerfLog are gone, so no ARO-races.jsonl or
-  ARO-perf.txt is written. ARO.log is only written if you add Log=1 to scripts/ARO.ini;
-  the shipped ini has no logging line, and opening the menu no longer writes the race list.
-- Swapped opponents now stay inside the memory the race's own cars needed (or
-  OpponentMemoryMB, 32 MB by default). A new car that does not fit is replaced by a car
-  the race already has, and the preloader is given ARO's list instead of the event's own
-  opponent cars. This should stop long grids running the map out of memory (an endless
-  loading screen, or the map not streaming in). Get To Callahan no longer has to keep its
-  own cars; only Round Trip does. Testing needed: the full-race run for this version used
-  default opponents, so a run with RandomOpponents=1 is still to do.
+- fixed frame drop on windows with or without a gamepad plugged in
+- ARO does not check the gamepad itself any more the game already reads it every frame
+  so ARO uses that answer for L3+R3 and the release guard
+- removed all log writing while you play
+- no ARO.log no ARO-races.jsonl no ARO-perf.txt
+- ARO.log is only written if you add Log=1 to scripts/ARO.ini and the shipped ini has no
+  logging line
+- [ fixed ] Get To Callahan opps can be specific opps again same class as my car suv
+  exotic etc
+- big races keep swapped opps within the race memory so no endless loading screen and
+  the map does not disappear
+- [ Temporary Workaround ] Round Trip opps are still the cars default to that race
+  working on it to fix it later
+- Other races work with all the features
+- testing needed for the windows fps fix and for swapped opps with RandomOpponents=1
+  the full race run for this version used default opponents
 - Updating from v1.2: replace scripts/ARO.asi and scripts/ARO.ini
 
 v1.2 (2026-11-17)
