@@ -8,7 +8,8 @@ namespace input {
 void install();                          // as early as possible (before the game looks up XInput)
 void patchGame();                        // after the game code is unpacked: catch pointers it already looked up
 void block(bool on);                     // true: the game sees no keys and a centred, idle gamepad
-bool padState(int index, XINPUT_STATE* out);   // read a gamepad directly (ignores the block)
+void pollPads();                         // worker thread, ~20x a second: the only place gamepads are read
+bool padCached(int index, WORD* buttons, BYTE* left, BYTE* right);   // last polled state, no driver call
 bool anyHeld();                          // any gamepad button or keyboard key still held?
 
 }  // namespace input

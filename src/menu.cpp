@@ -17,7 +17,7 @@
 #include "races.h"
 #include "opponents.h"
 #include "input.h"
-namespace lang { bool load(const char* file); bool get(unsigned id, char* out, int outSize); }
+#include "lang.h"
 
 extern IMGUI_IMPL_API LRESULT ImGui_ImplWin32_WndProcHandler(HWND, UINT, WPARAM, LPARAM);
 
@@ -256,13 +256,6 @@ static void DrawMenu() {
     ImGui::SameLine(); ImGui::SetNextItemWidth(150);
     ImGui::Combo("##sort", &g_sortMode, "Nearest first\0By name\0");
 
-    static bool logged = false;
-    if (!logged && n > 0) {
-        logged = true;
-        for (int i = 0; i < n; i++) { const NameCache& nc = names(g_ev[i]); char b[200];
-            char obj[96] = ""; lang::get((unsigned)g_ev[i].goalId, obj, sizeof obj);
-            snprintf(b, sizeof b, "[races] %d | %s | %s | mode %d | goal: %s", g_ev[i].evId, nc.name, nc.type, g_ev[i].mode, obj); core::log("%s", b); }
-    }
     int m = 0;
     for (int i = 0; i < n; i++) {
         const races::Race& e = g_ev[i];
@@ -316,9 +309,13 @@ static void DrawMenu() {
 // while the menu is open and until every key/button used to close it has been released.
 static void pollToggle() {
     static bool wasDown = false;
-    bool down = false; XINPUT_STATE st;
-    for (int i = 0; i < 4; i++)
-        if (input::padState(i, &st) && (st.Gamepad.wButtons & (XINPUT_GAMEPAD_LEFT_THUMB | XINPUT_GAMEPAD_RIGHT_THUMB)) == (XINPUT_GAMEPAD_LEFT_THUMB | XINPUT_GAMEPAD_RIGHT_THUMB)) down = true;
+    bool down = false;
+    for (int i = 0; i < 4; i++) {
+        WORD b; BYTE lt, rt;
+        if (input::padCached(i, &b, &lt, &rt) &&
+            (b & (XINPUT_GAMEPAD_LEFT_THUMB | XINPUT_GAMEPAD_RIGHT_THUMB)) == (XINPUT_GAMEPAD_LEFT_THUMB | XINPUT_GAMEPAD_RIGHT_THUMB))
+            down = true;
+    }
     if (down && !wasDown) setOpen(!g_open);
     wasDown = down;
     if (g_releaseGuard && !g_open && !input::anyHeld()) g_releaseGuard = false;
@@ -326,34 +323,36 @@ static void pollToggle() {
 }
 
 static HRESULT __stdcall hkPresent(IDXGISwapChain* sc, UINT sync, UINT flags) {
-    if (!g_init && !g_failed) initImGui(sc);
-    pollToggle();
-    bool showHint = GetTickCount() - g_startTick < 15000;
-    if (g_init && (g_open || showHint)) {   // nothing to draw while the menu is closed: leave the frame alone
-        DXGI_SWAP_CHAIN_DESC sd; sc->GetDesc(&sd);
-        if (sd.OutputWindow == g_hwnd) {
-            if (!g_rtv) createRTV(sc);
-            ImGui_ImplDX11_NewFrame();
-            ImGui_ImplWin32_NewFrame();
-            ImGui::NewFrame();
-            if (g_open) DrawMenu();
-            else if (showHint) {
-                ImGui::SetNextWindowPos(ImVec2(20, 60));
-                ImGui::SetNextWindowBgAlpha(0.6f);
-                ImGui::Begin("##hint", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings);
-                ImGui::Text("ARO loaded - press %s (or L3+R3 on a gamepad)", core::cfg.menuKeyName);
-                ImGui::End();
-            }
-            ImGui::Render();
-            if (g_rtv) {
-                ID3D11RenderTargetView* oldRtv[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
-                ID3D11DepthStencilView* oldDsv = nullptr;
-                g_ctx->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, oldRtv, &oldDsv);
-                g_ctx->OMSetRenderTargets(1, &g_rtv, nullptr);
-                ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
-                g_ctx->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, oldRtv, oldDsv);
-                for (auto* r : oldRtv) if (r) r->Release();
-                if (oldDsv) oldDsv->Release();
+    {
+        if (!g_init && !g_failed) initImGui(sc);
+        pollToggle();
+        bool showHint = GetTickCount() - g_startTick < 15000;
+        if (g_init && (g_open || showHint)) {   // nothing to draw while the menu is closed: leave the frame alone
+            DXGI_SWAP_CHAIN_DESC sd; sc->GetDesc(&sd);
+            if (sd.OutputWindow == g_hwnd) {
+                if (!g_rtv) createRTV(sc);
+                ImGui_ImplDX11_NewFrame();
+                ImGui_ImplWin32_NewFrame();
+                ImGui::NewFrame();
+                if (g_open) DrawMenu();
+                else if (showHint) {
+                    ImGui::SetNextWindowPos(ImVec2(20, 60));
+                    ImGui::SetNextWindowBgAlpha(0.6f);
+                    ImGui::Begin("##hint", nullptr, ImGuiWindowFlags_NoDecoration | ImGuiWindowFlags_AlwaysAutoResize | ImGuiWindowFlags_NoInputs | ImGuiWindowFlags_NoSavedSettings);
+                    ImGui::Text("ARO loaded - press %s (or L3+R3 on a gamepad)", core::cfg.menuKeyName);
+                    ImGui::End();
+                }
+                ImGui::Render();
+                if (g_rtv) {
+                    ID3D11RenderTargetView* oldRtv[D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT] = {};
+                    ID3D11DepthStencilView* oldDsv = nullptr;
+                    g_ctx->OMGetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, oldRtv, &oldDsv);
+                    g_ctx->OMSetRenderTargets(1, &g_rtv, nullptr);
+                    ImGui_ImplDX11_RenderDrawData(ImGui::GetDrawData());
+                    g_ctx->OMSetRenderTargets(D3D11_SIMULTANEOUS_RENDER_TARGET_COUNT, oldRtv, oldDsv);
+                    for (auto* r : oldRtv) if (r) r->Release();
+                    if (oldDsv) oldDsv->Release();
+                }
             }
         }
     }

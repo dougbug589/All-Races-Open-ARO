@@ -27,6 +27,31 @@ Class hash +0x08 = 0x47CC3B90. +0x14 goal text, +0x18 event id, +0x1C mode (7300
 955569 speed run, 390185 ambush), +0x5C event-table key, +0x60 rules, +0x84 name text,
 +0xA4 type text. A Most Wanted race's goal reads "BEAT THE <car>".
 
+## Waiting to spawn (endless loading screen)
+`SpawnRacer` (0x595EB0) postpones a queued "spawn racer" message - it stays in the queue and comes
+back every frame - when either
+- `0x573090(racers)` (racers active and not yet spawned) is more than 11, or
+- `0x574080(racers)` (different car models in `racers+0x428`, 16 x {car id, kind}, 0 = free) is more
+  than 11 and `0x571B20(racers, pid, car)` (that car's model is in the table) is false.
+
+So a race can hold at most 12 different car models, and the 12th only if it arrives while 11 are
+there. ARO keeps a message that keeps coming back for 10 s, logs what it is waiting for
+(`DebugSpawnWait=1` plus `Log=1`) and then gives that racer a car the race already has.
+
+## Per-frame work (Windows fps reports)
+- Gamepads are read once by the worker thread (`input::pollPads`, 20x a second, empty slots retried
+  every 2 s) and the menu reads that cache. `XInputGetState` on an empty slot searches for a device
+  (~0.5-2 ms on Windows), and a virtual pad from DS4Windows/Steam Input/reWASD can be just as slow,
+  so it must never be called from `Present`. This is the v1.3 FPS fix (still needs a Windows check).
+- After the menu closes the release guard used to call `GetAsyncKeyState` for every virtual key,
+  every frame. It now uses the DirectInput keyboard cache ARO already keeps plus five mouse-button
+  checks.
+- `hkPlace` used to allocate a `float[n]` on every marker rebuild; the distance array is kept now.
+- There is no per-frame timing code any more. The old `PerfLog` recorder and its `ARO-perf.txt` are
+  removed along with the race recorder; ARO writes no file unless `Log=1` is in `ARO.ini`. To answer
+  a "the mod dropped my fps" report, first compare with `Menu=0` (no overlay hook at all): the only
+  per-frame work ARO does with the menu closed is the cached pad check.
+
 ## Dead ends
 - Changing an opponent's driver profile (slot +0x1A34, +0xC1C, +0xBB8) doesn't make the AI faster.
 - Race-record fields +0x2C/+0x34 look like hours but don't change a race's time of day.

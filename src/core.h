@@ -15,15 +15,25 @@ struct Settings {
     bool randomPaint = true;
     bool keepMostWanted = true;   // Most Wanted races keep their boss car
     bool uniqueOpponents = true;
-    int keepEvents[32] = { 2189981, 2193106 };   // KeepOpponentsIn: events whose opponents keep their cars
-    int nKeepEvents = 2;
+    int keepEvents[32] = {};      // KeepOpponentsIn: events whose opponents always keep their cars
+    int nKeepEvents = 0;
+    int debugKeepRacers[16] = {}; // DebugKeepRacers: participant ids that keep their car (testing only)
+    int nDebugKeepRacers = 0;
+    int debugPreload[8] = {};      // DebugPreloadExtra: car models always preloaded (testing only)
+    int nDebugPreload = 0;
+    int debugForceRacer[8] = {};   // DebugForceCar: "racer:car" pairs - one opponent gets a fixed car (testing only)
+    int debugForceCar[8] = {};
+    int nDebugForce = 0;
+    bool debugSpawnWait = false;   // DebugSpawnWait: log what a racer the game won't spawn is waiting for
+    int opponentMemMB = 32;       // OpponentMemoryMB: memory for the different opponent car models of one race
     bool notMyCar = true;         // opponents never get the car you drive
     bool fixNewBadge = true;
     bool menu = true;             // F5 overlay
+    bool writeLog = false;        // Log: write scripts/ARO.log (diagnostics only, off by default)
     int menuKey = 0x74;           // virtual-key code that opens the menu (VK_F5); MenuKey= in ARO.ini
     char menuKeyName[16] = "F5";
     bool devProbe = false;        // developer memory probe on 127.0.0.1:47777
-    bool logCallers = true;       // log who asks for a racer car (jack spot vs race)
+    bool logCallers = false;      // log who asks for a racer car (jack spot vs race)
 };
 extern Settings cfg;
 void loadSettings(const char* iniPath);

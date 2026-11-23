@@ -249,13 +249,14 @@ static u32 markersRoot(uint8_t* m) {
 }
 
 static std::vector<uint8_t*> g_sorted;
+static std::vector<float> g_dist;       // kept between calls: a marker rebuild must not allocate
 static VoidFn oPlace;
 static void __thiscall hkPlace(uint8_t* m) {
     u32 root = markersRoot(m); float* pp = root ? playerPos(root) : nullptr;
     uint8_t* lk = root ? lookupObj(root) : nullptr; int n;
     uint8_t** evs = lk ? eventRecords(lk, &n) : nullptr;
-    if (!core::cfg.openRaces || !pp || !evs) { oPlace(m); return; }
-    std::vector<float> d(n);
+    if (!core::cfg.openRaces || !pp || !evs || n <= 0) { oPlace(m); return; }
+    g_dist.resize(n); float* d = g_dist.data();
     g_sorted.assign(evs, evs + n);
     for (int i = 0; i < n; i++) d[i] = distSq(lk, *(int*)(evs[i] + 0x18), pp);
     for (int i = 1; i < n; i++) {                       // nearest first

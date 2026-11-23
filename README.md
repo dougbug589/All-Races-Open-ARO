@@ -45,6 +45,8 @@ The game ignores your keys and buttons while the menu is open
 Settings live in `scripts/ARO.ini`  
 Play offline with mods
 
+ARO writes no files while you play. There is no race or performance log; only if you add `Log=1` to `scripts/ARO.ini` does ARO write `scripts/ARO.log` for a bug report.
+
 Made and tested on CachyOS with an NVIDIA GPU using the proton-cachyos-slr runner
 
 ## Known issues
@@ -53,7 +55,8 @@ Made and tested on CachyOS with an NVIDIA GPU using the proton-cachyos-slr runne
 - Swapping their cars or giving them the Most Wanted boss driver didn't help
 - The speed limit seems to sit somewhere in each race's settings and hasn't been found yet
 - EasyDrive only shows 8 races so you can pin 8 at most
-- Get To Callahan and Round Trip have 11 opponents and the game can't load that many swapped cars so in those two races opponents keep their own cars (`KeepOpponentsIn` in `scripts/ARO.ini`)
+- Round Trip never starts when its opponents are swapped, so it keeps its own cars (`KeepOpponentsIn` in `scripts/ARO.ini`). Other races get swapped opponents when `RandomOpponents=1`
+- v1.3's memory budget for swapped opponents needs a full `RandomOpponents=1` test run. The full-race run so far used default opponents.
 
 ## Plans
 

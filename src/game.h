@@ -21,6 +21,7 @@ constexpr u32 kRootPlayer     = 0x2F480;   // -> player object; position at +0x2
 constexpr u32 kPlayerPos      = 0x2CD50;
 constexpr u32 kRootUnlocks    = 0x29200;   // event-unlock state
 constexpr u32 kRootCurrentEvent = 0x2F6F8;  // id of the event being loaded/run (390703 = free roam)
+constexpr int kFreeRoamEvent = 390703;
 
 // ---- event table (per EasyDrive entry) ----
 // table: +0x10 record pointer array, +0x14 u16 count
@@ -45,6 +46,29 @@ constexpr int kBossDriver   = 1442225;     // Most Wanted boss racer driver prof
 // ---- functions (address, expected first bytes) ----
 struct Fn { u32 addr; const char* sig; };   // sig: hex bytes the function must start with
 constexpr Fn SetSlotVehicle   { 0x00595B60, "83EC10535556 8B742420 8BEE 69ED401C" };
+constexpr Fn SpawnRacer       { 0x00595EB0, "558BEC83E4F0B8C41C0000" };  // (racers; msg) queued "spawn racer" message
+constexpr u32 kRacerMsgs = 0x010EDB2C;     // [this]: racer message queue, +0x10 count, +0x18 array of {msg*, ?} (8 bytes)
+constexpr Fn LoadedModels     { 0x00574080, "81EC80000000" };          // (racers) -> different car models in the 16 slots
+constexpr Fn ModelLoaded      { 0x00571B20, "83EC08535556" };          // (racers; pid, car) -> bool, that car's model is in a slot
+constexpr Fn RacersWaiting    { 0x00573090, "33C056 81C1904A0000" };   // (racers) -> racers still waiting to spawn
+constexpr Fn LoadFinished     { 0x00473570, "5356578BF1" };            // (session) called once the loading screen's world is ready
+constexpr Fn FindFreeSlot     { 0x00573050, "33C081C1C44A0000" };      // (racers) -> slot not in use (state 1 or 5), else -1
+constexpr Fn FindPendingSlot  { 0x00579C50, "53565733C08D99C44A0000" }; // (racers) -> slot in state 4 not yet taken, else -1
+constexpr u32 kRacerModelTable = 0x428;    // racers +: 16 x {car id, kind}; 0 = free. SpawnRacer refuses a new
+                                           // model when 12 are in it, and the message is retried every frame.
+// spawn message: +0x08 participant id, +0x0C car, +0x10 paint, +0x14 driver, +0x50 flags (bit 2: other path)
+// Racer cars load one at a time (queue at racers+0x0C, state 4 = loaded) into a fixed memory pool of
+// about 54 MB for the opponents' VEH_<id>_LO.BNDL models. A car that doesn't fit waits forever
+// (endless loading screen). SpawnRacer also wants fewer than 12 different models in the 16 slots.
+// Vehicle preloader: during the loading screen the game loads every opponent car of the event
+// (VEH_<id>_LO.BNDL) plus your car (HI). 0x75C1C0 (a vtable method, runs every frame) rebuilds the
+// wanted LO list from the event's opponents when the event changes, then calls PreloadUpdate, which
+// loads what is wanted and releases what is not. Cars swapped only at spawn come on top of these.
+constexpr Fn PreloadUpdate    { 0x00757F10, "51568BF18B860C010000" };  // (preloader)
+constexpr u32 kPreLoaded   = 0x98;         // preloader +: loaded LO cars [12], count at +0xC8
+constexpr u32 kPreWanted   = 0xCC;         // wanted LO cars [12]
+constexpr u32 kPreWantedN  = 0xFC;
+constexpr u32 kPreHiCar    = 0x108;        // your car (HI model)
 constexpr Fn EventLookup      { 0x006E5DC0, "53558B6C2410" };          // (lk; out[2], evId)
 constexpr Fn EventLocation    { 0x006E56F0, nullptr };                 // (lk; out[2], evId)
 constexpr Fn PositionOf       { 0x0053C020, nullptr };                 // (posMgr; handle) -> float*

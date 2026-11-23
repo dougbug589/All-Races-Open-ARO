@@ -15,7 +15,7 @@ static DWORD WINAPI worker(void*) {
     snprintf(ini, sizeof ini, "%sARO.ini", core::modDir());
     snprintf(log, sizeof log, "%sARO.log", core::modDir());
     core::loadSettings(ini);
-    core::logInit(log, true);
+    core::logInit(log, core::cfg.writeLog);
     core::log("ARO - All Races Open. Waiting for the game code to unpack...");
     if (core::cfg.menu) input::install();          // before the game looks up its input functions
     // NFS13.exe is decrypted by its DRM stub after DLLs load: wait until the code we need is there.
@@ -30,7 +30,12 @@ static DWORD WINAPI worker(void*) {
     if (core::cfg.menu) menu::start();
     if (core::cfg.devProbe) probe::start();
     core::log("ready");
-    for (;;) { races::tick(); Sleep(250); }
+    int n = 0;
+    for (;;) {
+        if (core::cfg.menu) input::pollPads(); // the gamepads are read here, never inside Present
+        if (n++ % 5 == 0) { races::tick(); opponents::tick(); }
+        Sleep(50);
+    }
 }
 
 BOOL WINAPI DllMain(HINSTANCE, DWORD reason, LPVOID) {

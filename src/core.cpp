@@ -22,7 +22,11 @@ void logInit(const char* path, bool enabled) {
 
 void log(const char* fmt, ...) {
     if (g_log == INVALID_HANDLE_VALUE) return;
-    char b[1024]; va_list a; va_start(a, fmt); int n = vsnprintf(b, sizeof b - 2, fmt, a); va_end(a);
+    static DWORD start;
+    DWORD now = GetTickCount(); if (!start) start = now;
+    char b[1024]; int n = 0;
+    if (cfg.debugSpawnWait) n = snprintf(b, sizeof b, "%7.3f ", (now - start) / 1000.0);   // seconds since start
+    va_list a; va_start(a, fmt); n += vsnprintf(b + n, sizeof b - n - 2, fmt, a); va_end(a);
     if (n < 0) return;
     if (n > (int)sizeof b - 3) n = sizeof b - 3;
     b[n++] = '\r'; b[n++] = '\n';
@@ -64,20 +68,48 @@ void loadSettings(const char* ini) {
     cfg.randomPaint     = readBool(ini, "RandomPaint", true);
     cfg.keepMostWanted  = readBool(ini, "KeepMostWantedBoss", true);
     cfg.uniqueOpponents = readBool(ini, "UniqueOpponents", true);
-    char list[400]; GetPrivateProfileStringA("ARO", "KeepOpponentsIn", "2189981,2193106", list, sizeof list, ini);
+    char list[400]; GetPrivateProfileStringA("ARO", "KeepOpponentsIn", "", list, sizeof list, ini);
+    cfg.opponentMemMB = GetPrivateProfileIntA("ARO", "OpponentMemoryMB", 32, ini);
+    if (cfg.opponentMemMB < 8) cfg.opponentMemMB = 8;
     cfg.nKeepEvents = 0;
     for (char* p = list; *p && cfg.nKeepEvents < 32; ) {        // comma or space separated event ids
         long id = strtol(p, &p, 10);
         if (id > 0) cfg.keepEvents[cfg.nKeepEvents++] = (int)id;
         while (*p && (*p < '0' || *p > '9')) p++;
     }
+    GetPrivateProfileStringA("ARO", "DebugKeepRacers", "", list, sizeof list, ini);
+    cfg.nDebugKeepRacers = 0;
+    for (char* p = list; *p && cfg.nDebugKeepRacers < 16; ) {
+        long id = strtol(p, &p, 10);
+        if (id > 0) cfg.debugKeepRacers[cfg.nDebugKeepRacers++] = (int)id;
+        while (*p && (*p < '0' || *p > '9')) p++;
+    }
+    GetPrivateProfileStringA("ARO", "DebugPreloadExtra", "", list, sizeof list, ini);
+    cfg.nDebugPreload = 0;
+    for (char* p = list; *p && cfg.nDebugPreload < 8; ) {
+        long id = strtol(p, &p, 10);
+        if (id > 0) cfg.debugPreload[cfg.nDebugPreload++] = (int)id;
+        while (*p && (*p < '0' || *p > '9')) p++;
+    }
+    // DebugForceCar: "racer:car,racer:car" - give one opponent a fixed car (testing only)
+    GetPrivateProfileStringA("ARO", "DebugForceCar", "", list, sizeof list, ini);
+    cfg.nDebugForce = 0;
+    for (char* p = list; *p && cfg.nDebugForce < 8; ) {
+        long r = strtol(p, &p, 10);
+        while (*p && (*p < '0' || *p > '9') && *p != ':') p++;
+        long c = (*p == ':') ? strtol(p + 1, &p, 10) : 0;
+        if (r > 0 && c > 0) { cfg.debugForceRacer[cfg.nDebugForce] = (int)r; cfg.debugForceCar[cfg.nDebugForce++] = (int)c; }
+        while (*p && (*p < '0' || *p > '9')) p++;
+    }
     cfg.notMyCar        = readBool(ini, "NeverGiveOpponentsMyCar", true);
+    cfg.debugSpawnWait  = readBool(ini, "DebugSpawnWait", false);
     cfg.fixNewBadge     = readBool(ini, "FixNewBadge", true);
     cfg.menu            = readBool(ini, "Menu", true);
     char key[32]; GetPrivateProfileStringA("ARO", "MenuKey", "F5", key, sizeof key, ini);
     if (int vk = keyFromName(key)) { cfg.menuKey = vk; lstrcpynA(cfg.menuKeyName, key, sizeof cfg.menuKeyName); }
     cfg.devProbe        = readBool(ini, "DevProbe", false);
-    cfg.logCallers      = readBool(ini, "LogCallers", true);
+    cfg.logCallers      = readBool(ini, "LogCallers", false);
+    cfg.writeLog        = readBool(ini, "Log", false);   // diagnostics only; no file is written otherwise
 }
 
 static void folderOf(HMODULE m, char* out) {

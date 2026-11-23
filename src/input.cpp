@@ -34,16 +34,46 @@ static DWORD WINAPI hkXGetStateEx(DWORD i, XINPUT_STATE* s) {
     return r;
 }
 
-// Asking XInput about an empty controller slot is slow on Windows (it searches for the device),
+// Asking XInput about an empty controller slot is slow on Windows (it goes looking for the device),
 // so a slot that had no pad is only checked again every 2 seconds.
+//
+// The pads are read by the worker thread (pollPads) and the menu reads that cache. Doing it here,
+// about 20x a second, is enough for L3+R3 and the release guard, and it keeps Present out of the
+// driver: a gamepad that takes a millisecond to answer (a virtual one from DS4Windows, Steam Input
+// or reWASD) would otherwise cost a frame every single frame.
 static DWORD g_padRetry[4];
-bool padState(int index, XINPUT_STATE* out) {
+static volatile bool g_padThere[4];
+static volatile LONG g_padBits[4];        // buttons (low word) and both triggers, so one atomic read
+
+static bool padRead(int index, XINPUT_STATE* out, bool* queried) {
+    if (queried) *queried = false;
     if (!oXGetState || index < 0 || index > 3) return false;
     DWORD now = GetTickCount();
     if (g_padRetry[index] && now - g_padRetry[index] < 2000) return false;
+    if (queried) *queried = true;
     if (oXGetState((DWORD)index, out) == ERROR_SUCCESS) { g_padRetry[index] = 0; return true; }
     g_padRetry[index] = now ? now : 1;
     return false;
+}
+
+void pollPads() {
+    for (int i = 0; i < 4; i++) {
+        XINPUT_STATE s;
+        bool ok = padRead(i, &s, nullptr);
+        if (ok) g_padBits[i] = (LONG)s.Gamepad.wButtons | ((LONG)s.Gamepad.bLeftTrigger << 16) |
+                               ((LONG)s.Gamepad.bRightTrigger << 24);
+        else g_padBits[i] = 0;
+        g_padThere[i] = ok;
+    }
+}
+
+bool padCached(int index, WORD* buttons, BYTE* left, BYTE* right) {
+    if (index < 0 || index > 3 || !g_padThere[index]) return false;
+    LONG v = g_padBits[index];
+    if (buttons) *buttons = (WORD)(v & 0xFFFF);
+    if (left) *left = (BYTE)((v >> 16) & 0xFF);
+    if (right) *right = (BYTE)((v >> 24) & 0xFF);
+    return true;
 }
 
 // Point an export of a loaded DLL at our function (export table holds RVAs from the DLL base).
@@ -110,10 +140,13 @@ static void hookDirectInput() {
 }
 
 bool anyHeld() {
-    XINPUT_STATE s;
-    for (int i = 0; i < 4; i++) if (padState(i, &s) && (s.Gamepad.wButtons || s.Gamepad.bLeftTrigger > 30 || s.Gamepad.bRightTrigger > 30)) return true;
+    for (int i = 0; i < 4; i++) {
+        WORD b; BYTE lt, rt;
+        if (padCached(i, &b, &lt, &rt) && (b || lt > 30 || rt > 30)) return true;
+    }
     for (int k = 0; k < 256; k++) if (g_keys[k] & 0x80) return true;
-    for (int vk = 0x08; vk < 0xFF; vk++) if (vk != VK_CAPITAL && vk != VK_NUMLOCK && vk != VK_SCROLL && (GetAsyncKeyState(vk) & 0x8000)) return true;
+    static const int mouse[] = { VK_LBUTTON, VK_RBUTTON, VK_MBUTTON, VK_XBUTTON1, VK_XBUTTON2 };
+    for (int vk : mouse) if (GetAsyncKeyState(vk) & 0x8000) return true;
     return false;
 }
 

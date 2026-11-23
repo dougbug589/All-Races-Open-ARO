@@ -16,6 +16,7 @@ struct Race {
 int  list(Race* out, int max);          // latest snapshot (copied)
 int  playerCar();
 bool originalFor(int key, int car);     // is `car` one of the race's original cars?
+const char* name(int evId);             // the race's name as the game shows it ("" if unknown)
 
 // pins: shown first in EasyDrive > Races (the game's list holds 8 rows)
 constexpr int kMaxPins = 8;
