@@ -32,7 +32,7 @@ static DWORD WINAPI worker(void*) {
     core::log("ready");
     int n = 0;
     for (;;) {
-        if (n++ % 5 == 0) { races::tick(); opponents::tick(); }
+        if (n++ % 5 == 0) races::tick();
         Sleep(50);
     }
 }

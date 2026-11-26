@@ -51,7 +51,16 @@ there. ARO keeps a message that keeps coming back for 10 s, logs what it is wait
 - There is no per-frame timing code any more. The old `PerfLog` recorder and its `ARO-perf.txt` are
   removed along with the race recorder; ARO writes no file unless `Log=1` is in `ARO.ini`. To answer
   a "the mod dropped my fps" report, first compare with `Menu=0` (no overlay hook at all): the only
-  per-frame work ARO does with the menu closed is the cached pad check.
+  per-frame work ARO does with the menu closed is reading the pad cache the game's own XInput calls fill.
+
+## v1.3.1: opponent memory budget pulled
+- v1.3 rewrote opponent swapping around a preloader/spawn memory budget (`PreloadUpdate` and
+  `SpawnRacer` hooks, `OpponentMemoryMB`) and shipped with `RandomOpponents=1`. Booting that build
+  never finished the first loading screen (`MW2012FpsUnlock.log` has no "loading screen closed"
+  after 10 minutes). The same ASI with `RandomOpponents=0` loaded in 62 s and the intro race in 3 s,
+  so the rewrite is the suspect. v1.3.1 is back on the v1.2 opponents code (only the `SetSlotVehicle`
+  hook); Get To Callahan and Round Trip keep their own cars again. Do not re-enable the rewrite
+  without a boot test and a swapped-grid test.
 
 ## Dead ends
 - Changing an opponent's driver profile (slot +0x1A34, +0xC1C, +0xBB8) doesn't make the AI faster.

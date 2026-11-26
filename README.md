@@ -55,8 +55,7 @@ Made and tested on CachyOS with an NVIDIA GPU using the proton-cachyos-slr runne
 - Swapping their cars or giving them the Most Wanted boss driver didn't help
 - The speed limit seems to sit somewhere in each race's settings and hasn't been found yet
 - EasyDrive only shows 8 races so you can pin 8 at most
-- Round Trip never starts when its opponents are swapped, so it keeps its own cars (`KeepOpponentsIn` in `scripts/ARO.ini`). Other races get swapped opponents when `RandomOpponents=1`
-- v1.3's memory budget for swapped opponents needs a full `RandomOpponents=1` test run. The full-race run so far used default opponents.
+- Get To Callahan and Round Trip never start when their opponents are swapped, so they keep their own cars (`KeepOpponentsIn` in `scripts/ARO.ini`). Other races get swapped opponents when `RandomOpponents=1`
 
 ## Plans
 

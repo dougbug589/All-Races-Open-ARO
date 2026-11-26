@@ -1,23 +1,21 @@
 ARO - All Races Open - Changelog
 
-v1.3 (2026-11-23)
+v1.3.1 (2026-11-26)
+- fixed the endless loading screen from v1.3 the new opponent memory code is taken out
+  again
+- opponent swapping is the same as v1.2
+- [ Temporary Workaround ] Get To Callahan and Round Trip opps are the cars default to
+  that race working on it to fix it later
+- other races work with all the features
 - fixed frame drop on windows with or without a gamepad plugged in
 - ARO does not check the gamepad itself any more the game already reads it every frame
-  so ARO uses that answer for L3+R3 and the release guard
+  so ARO uses that answer for L3 and R3 and the release guard
 - removed all log writing while you play
 - no ARO.log no ARO-races.jsonl no ARO-perf.txt
 - ARO.log is only written if you add Log=1 to scripts/ARO.ini and the shipped ini has no
   logging line
-- [ fixed ] Get To Callahan opps can be specific opps again same class as my car suv
-  exotic etc
-- big races keep swapped opps within the race memory so no endless loading screen and
-  the map does not disappear
-- [ Temporary Workaround ] Round Trip opps are still the cars default to that race
-  working on it to fix it later
-- Other races work with all the features
-- testing needed for the windows fps fix and for swapped opps with RandomOpponents=1
-  the full race run for this version used default opponents
-- Updating from v1.2: replace scripts/ARO.asi and scripts/ARO.ini
+- windows fps fix still needs testing
+- Updating from v1.3: replace scripts/ARO.asi and scripts/ARO.ini
 
 v1.2 (2026-11-17)
 - Get To Callahan and Round Trip load again. They have 11 opponents and the game
