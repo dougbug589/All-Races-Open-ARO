@@ -37,6 +37,7 @@ struct Settings {
 };
 extern Settings cfg;
 void loadSettings(const char* iniPath);
+bool keepsOriginalOpponents(int eventId);
 const char* modDir();              // folder of ARO.asi, with trailing backslash
 const char* gameDir();             // folder of NFS13.exe, with trailing backslash
 

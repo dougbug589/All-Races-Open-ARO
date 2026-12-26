@@ -1,5 +1,15 @@
 ARO - All Races Open - Changelog
 
+v1.4.0
+- EasyDrive pins and their order persist between launches. Use Move up / Move
+  down to reorder them, or Clear all to remove saved pins.
+- The F5 menu's Unlocks a part filter lists available part rewards for your
+  current car without changing how rewards are awarded.
+- Races in KeepOpponentsIn show Original opponents without changing the global
+  opponent selection. The two default safeguards also apply if the key or INI
+  is missing. An explicitly empty list still opts out.
+- Tested in-game on Proton. The Windows FPS fix is still unverified.
+
 v1.3.1 (2026-11-26)
 - fixed the endless loading screen from v1.3 the new opponent memory code is taken out
   again

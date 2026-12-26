@@ -178,8 +178,7 @@ static int __thiscall hkSet(uint8_t* self, int slot, int car, int paint, int fla
 
     if (now - g_lastPick > 8000) {                                    // a new race is being loaded
         g_nRecent = 0;
-        g_raceEvent = currentEvent(); g_keepRace = false;
-        for (int i = 0; i < core::cfg.nKeepEvents; i++) if (core::cfg.keepEvents[i] == g_raceEvent) g_keepRace = true;
+        g_raceEvent = currentEvent(); g_keepRace = core::keepsOriginalOpponents(g_raceEvent);
         log("[opponents] race %d%s", g_raceEvent, g_keepRace ? " - in KeepOpponentsIn, opponents keep their cars" : "");
     }
     g_lastPick = now;

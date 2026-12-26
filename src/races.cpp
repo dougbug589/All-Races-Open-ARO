@@ -20,6 +20,7 @@ namespace races {
 struct Opened {
     int key;
     std::vector<int> original;   // original car ids
+    std::vector<int> partCars;   // original car ids with a nonempty reward list
     uint8_t* record;             // table record
     uint8_t* theirs;             // the game's car array
     uint8_t* ours;               // our longer copy
@@ -67,8 +68,13 @@ static void openTable() {
         if (cnt <= 0 || cnt > 32 || !core::readable(arr, cnt * kCarEntrySize)) continue;
         if (!o) {
             if (g_opened.size() >= g_opened.capacity()) return;     // never reallocate: hooks read it
-            Opened fresh{ key, {}, r, arr, nullptr, 0 };
-            for (int k = 0; k < cnt; k++) fresh.original.push_back(*(int*)(arr + k * kCarEntrySize + 0x0C));
+            Opened fresh{ key, {}, {}, r, arr, nullptr, 0 };
+            for (int k = 0; k < cnt; k++) {
+                const uint8_t* slot = arr + k * kCarEntrySize;
+                const int car = *(const int*)(slot + 0x0C);
+                fresh.original.push_back(car);
+                if (*(const u16*)(slot + 0x24)) fresh.partCars.push_back(car);
+            }
             g_opened.push_back(std::move(fresh));
             o = &g_opened.back();
         }
@@ -233,6 +239,10 @@ static int __thiscall hkDifficulty(void* lk, void* root, int ev, int car) { retu
 static int __thiscall hkRewardType(void* lk, void* root, int ev, int car) { return known(lk, ev) ? oRewardType(lk, root, ev, car) : 0; }
 static int __thiscall hkMinDiff(void* lk, void* root, int ev) { return known(lk, ev) ? oMinDiff(lk, root, ev) : -1; }
 
+static bool easyDriveCompleted(void* ed, int ev, int car) {
+    return car && ((Bool2Fn)EdCompleted1.addr)(ed, ev, car) && ((Bool2Fn)EdCompleted2.addr)(ed, ev, car);
+}
+
 // ---------------------------------------------------------------- free-roam markers (20 slots)
 static float* playerPos(u32 root) { u32 p = core::deref(root + kRootPlayer); return p ? (float*)(p + kPlayerPos) : nullptr; }
 static float distSq(void* lk, int evId, const float* pp) {
@@ -301,37 +311,23 @@ static int __thiscall hkUpdate(uint8_t* m) {
     return oUpdate(m);
 }
 
-// ---------------------------------------------------------------- pins (EasyDrive rows)
-static volatile int g_pins[kMaxPins]; static volatile int g_nPins = 0;
-int pins(int* out) { int n = g_nPins; for (int i = 0; i < n; i++) out[i] = g_pins[i]; return n; }
-bool pinned(int evId) { for (int i = 0; i < g_nPins; i++) if (g_pins[i] == evId) return true; return false; }
-void togglePin(int evId) {
-    int n = g_nPins;
-    for (int i = 0; i < n; i++) if (g_pins[i] == evId) {
-        for (int j = i; j < n - 1; j++) g_pins[j] = g_pins[j + 1];
-        g_nPins = n - 1; log("[pins] removed %d", evId); return;
-    }
-    if (n < kMaxPins) { g_pins[n] = evId; g_nPins = n + 1; log("[pins] added %d", evId); }
-}
-void clearPins() { g_nPins = 0; }
-
 // The EasyDrive race menu shows 8 rows (this+0x250, 12 bytes each: event, name id, list; count +0x2B0).
 static VoidFn oRows;
 static void __thiscall hkRows(uint8_t* self) {
     oRows(self);
-    int np = g_nPins; if (!np) return;
+    int pinnedEvents[kMaxPins]; int np = pins(pinnedEvents); if (!np) return;
     int cnt = *(int*)(self + 0x2B0); if (cnt < 0 || cnt > 8) return;
     u32 root = core::deref(kRootPtr); uint8_t* lk = root ? lookupObj(root) : nullptr; if (!lk) return;
     int car = carOf(root);
     int rows[8][3], n = 0;
     for (int p = 0; p < np && n < 8; p++) {
-        int ev = g_pins[p]; bool dup = false;
+        int ev = pinnedEvents[p]; bool dup = false;
         for (int j = 0; j < n; j++) if (rows[j][0] == ev) dup = true;
         uint8_t* rec = dup ? nullptr : recordOf(lk, ev); if (!rec) continue;
         g_wideCheck = true; bool ok = ((Bool1Fn)EdFilter.addr)(self, ev); g_wideCheck = false;
         if (!ok) { log("[pins] race %d can't be listed right now (locked?)", ev); continue; }
         void* ed = (void*)(root + kRootEdTable);
-        bool done = car && ((Bool2Fn)EdCompleted1.addr)(ed, ev, car) && ((Bool2Fn)EdCompleted2.addr)(ed, ev, car);
+        bool done = easyDriveCompleted(ed, ev, car);
         rows[n][0] = ev; rows[n][1] = *(int*)(rec + 0x88); rows[n][2] = done ? 2 : 0; n++;
     }
     for (int i = 0; i < cnt && n < 8; i++) {
@@ -350,6 +346,12 @@ static void snapshot(u32 root) {
     DWORD now = GetTickCount(); if (now - g_snapAt < 500) return; g_snapAt = now;
     uint8_t* lk = lookupObj(root); int n; uint8_t** evs = eventRecords(lk, &n); if (!evs) return;
     float* pp = playerPos(root); int car = carOf(root); if (car) g_player = car;
+    void* ed = (void*)(root + kRootEdTable);
+    const u32 progress = core::deref(root + kRootRaceProgress);
+    const u32 edProfile = core::deref(root + kRootEdTable + 0xA0);
+    const bool progressReady = progress && edProfile &&
+        core::deref(root + kRootEdTable + 0xA4) == root &&
+        core::readable(progress + 0x4964) && core::readable(edProfile + 0x4964);
     int w = g_cur ^ 1, k = 0;
     for (int i = 0; i < n && k < 256; i++) {
         uint8_t* ev = evs[i];
@@ -361,6 +363,16 @@ static void snapshot(u32 root) {
         r.distKm = -1; if (pp) { float d = distSq(lk, r.evId, pp); if (d < 1e37f) r.distKm = __builtin_sqrtf(d) / 1000.f; }
         r.nCars = 0; for (int c : o->original) if (r.nCars < 6) r.cars[r.nCars++] = c;
         r.mine = car && originalFor(o->key, car);
+        r.availablePart = false;
+        if (r.mine && progressReady) {
+            bool hasReward = false;
+            for (int rewardCar : o->partCars) if (rewardCar == car) { hasReward = true; break; }
+            if (hasReward) {
+                const bool unlocked = ((Bool1Fn)EventUnlocked.addr)((void*)(root + kRootUnlocks), r.evId);
+                r.availablePart = hasAvailablePart(r.mine, unlocked, hasReward,
+                                                  unlocked && easyDriveCompleted(ed, r.evId, car));
+            }
+        }
     }
     g_snapN[w] = k; g_cur = w;
 }

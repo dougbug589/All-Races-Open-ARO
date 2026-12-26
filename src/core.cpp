@@ -68,7 +68,8 @@ void loadSettings(const char* ini) {
     cfg.randomPaint     = readBool(ini, "RandomPaint", true);
     cfg.keepMostWanted  = readBool(ini, "KeepMostWantedBoss", true);
     cfg.uniqueOpponents = readBool(ini, "UniqueOpponents", true);
-    char list[400]; GetPrivateProfileStringA("ARO", "KeepOpponentsIn", "", list, sizeof list, ini);
+    // Older or missing INIs still need the two race safeguards; an explicit empty value opts out.
+    char list[400]; GetPrivateProfileStringA("ARO", "KeepOpponentsIn", "2189981,2193106", list, sizeof list, ini);
     cfg.opponentMemMB = GetPrivateProfileIntA("ARO", "OpponentMemoryMB", 32, ini);
     if (cfg.opponentMemMB < 8) cfg.opponentMemMB = 8;
     cfg.nKeepEvents = 0;
@@ -110,6 +111,12 @@ void loadSettings(const char* ini) {
     cfg.devProbe        = readBool(ini, "DevProbe", false);
     cfg.logCallers      = readBool(ini, "LogCallers", false);
     cfg.writeLog        = readBool(ini, "Log", false);   // diagnostics only; no file is written otherwise
+}
+
+bool keepsOriginalOpponents(int eventId) {
+    for (int i = 0; i < cfg.nKeepEvents; ++i)
+        if (cfg.keepEvents[i] == eventId) return true;
+    return false;
 }
 
 static void folderOf(HMODULE m, char* out) {

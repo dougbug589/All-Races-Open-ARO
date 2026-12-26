@@ -216,10 +216,11 @@ static void DrawMenu() {
         ImGui::EndCombo();
     }
     ImGui::SameLine(); ImGui::TextDisabled("(?)");
-    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Applies to the next race you start.\nReal-world match picks rivals whose real power-to-weight is closest to your car's.\nMost Wanted races keep their boss car.");
+    if (ImGui::IsItemHovered()) ImGui::SetTooltip("Applies to the next eligible race you start.\nRaces marked Original opponents keep their own cars.\nReal-world match picks rivals whose real power-to-weight is closest to your car's.\nMost Wanted races keep their boss car.");
 
     // Pins
     ImGui::SeparatorText("Pinned to EasyDrive > Races");
+    if (races::pinSaveFailed()) ImGui::TextWrapped("Couldn't save pins to scripts/ARO-state.ini.");
     int pins[races::kMaxPins]; int np = races::pins(pins);
     int n = races::list(g_ev, 256);
     if (!np) ImGui::TextDisabled("Tick races below (up to %d). They appear first in EasyDrive > Races.", races::kMaxPins);
@@ -242,6 +243,36 @@ static void DrawMenu() {
         if (ImGui::GetCursorScreenPos().x + ImGui::CalcTextSize("Clear all").x + 12 > right) ImGui::NewLine();
         if (ImGui::SmallButton("Clear all")) races::clearPins();
     }
+    if (np > 1) {
+        static int selectedPin;
+        int selectedIndex = 0;
+        for (int i = 0; i < np; ++i) if (pins[i] == selectedPin) selectedIndex = i;
+        selectedPin = pins[selectedIndex];
+        auto pinName = [&](int id) -> const char* {
+            for (int i = 0; i < n; ++i) if (g_ev[i].evId == id) return names(g_ev[i]).name;
+            return "Unavailable race";
+        };
+        ImGui::SetNextItemWidth(220);
+        if (ImGui::BeginCombo("##reorderPin", pinName(selectedPin))) {
+            for (int i = 0; i < np; ++i) {
+                ImGui::PushID(pins[i]);
+                if (ImGui::Selectable(pinName(pins[i]), i == selectedIndex)) {
+                    selectedIndex = i;
+                    selectedPin = pins[i];
+                }
+                ImGui::PopID();
+            }
+            ImGui::EndCombo();
+        }
+        ImGui::SameLine();
+        ImGui::BeginDisabled(selectedIndex == 0);
+        if (ImGui::SmallButton("Move up")) races::movePin(selectedPin, -1);
+        ImGui::EndDisabled();
+        ImGui::SameLine();
+        ImGui::BeginDisabled(selectedIndex == np - 1);
+        if (ImGui::SmallButton("Move down")) races::movePin(selectedPin, 1);
+        ImGui::EndDisabled();
+    }
 
     // Races
     ImGui::SeparatorText("Races");
@@ -249,8 +280,8 @@ static void DrawMenu() {
     ImGui::InputTextWithHint("##filter", "Search...", g_filter, sizeof g_filter);
     ImGui::SameLine(); ImGui::SetNextItemWidth(190);
     char myClassLbl[48]; snprintf(myClassLbl, sizeof myClassLbl, "%s races", carCls >= 0 ? cars::className(carCls) : "My class");
-    const char* shows[] = { "All races", "My car's races", myClassLbl };
-    ImGui::Combo("##show", &g_show, shows, 3);
+    const char* shows[] = { "All races", "My car's races", myClassLbl, "Unlocks a part" };
+    ImGui::Combo("##show", &g_show, shows, IM_ARRAYSIZE(shows));
     ImGui::SameLine(); ImGui::SetNextItemWidth(150);
     ImGui::Combo("##type", &g_typeSel, g_types, kTypeCount);
     ImGui::SameLine(); ImGui::SetNextItemWidth(150);
@@ -262,6 +293,7 @@ static void DrawMenu() {
         const NameCache& nc = names(e);
         if (g_show == 1 && !e.mine) continue;
         if (g_show == 2 && (carCls < 0 || !forClass(e, carCls))) continue;
+        if (g_show == 3 && !e.availablePart) continue;
         if (g_typeSel && typeIndex(nc.type) != g_typeSel) continue;
         if (!icontains(nc.name, g_filter) && !icontains(nc.type, g_filter)) continue;
         g_order[m++] = i;
@@ -274,6 +306,7 @@ static void DrawMenu() {
     };
     for (int a = 1; a < m; a++) { int v = g_order[a], b = a - 1; while (b >= 0 && less(v, g_order[b])) { g_order[b + 1] = g_order[b]; b--; } g_order[b + 1] = v; }
     ImGui::TextDisabled("%d of %d races  ·  orange = your car's own races  ·  hover a race to see its original cars", m, n);
+    if (g_show == 3 && m == 0) ImGui::TextDisabled("No available part rewards match these filters for your current car.");
     if (ImGui::BeginTable("races", 4, ImGuiTableFlags_RowBg | ImGuiTableFlags_ScrollY | ImGuiTableFlags_BordersInnerV)) {
         ImGui::TableSetupScrollFreeze(0, 1);
         ImGui::TableSetupColumn("Pin", ImGuiTableColumnFlags_WidthFixed, 44);
@@ -284,16 +317,19 @@ static void DrawMenu() {
         for (int r = 0; r < m; r++) {
             const races::Race& e = g_ev[g_order[r]];
             const NameCache& nc = names(e);
+            const bool originalOpponents = core::keepsOriginalOpponents(e.evId);
+            const char* opponentNote = originalOpponents ? "\nOriginal opponents only for this event." : "";
             ImGui::TableNextRow(); ImGui::PushID(e.evId);
             ImGui::TableSetColumnIndex(0);
             bool pinned = races::pinned(e.evId);
             if (ImGui::Checkbox("##pin", &pinned)) races::togglePin(e.evId);
             if (ImGui::IsItemFocused() && ImGui::GetIO().NavVisible) {   // keyboard/gamepad: show the race's original cars
-                char cars[400]; carsText(e, cars, sizeof cars); ImGui::SetTooltip("%s\nOriginally for: %s", nc.name, cars[0] ? cars : "?");
+                char cars[400]; carsText(e, cars, sizeof cars); ImGui::SetTooltip("%s\nOriginally for: %s%s", nc.name, cars[0] ? cars : "?", opponentNote);
             }
             ImGui::TableSetColumnIndex(1);
             if (e.mine) ImGui::TextColored(ImVec4(1.0f, 0.72f, 0.2f, 1), "%s", nc.name); else ImGui::TextUnformatted(nc.name);
-            if (ImGui::IsItemHovered()) { char cars[400]; carsText(e, cars, sizeof cars); ImGui::SetTooltip("Originally for: %s", cars[0] ? cars : "?"); }
+            if (ImGui::IsItemHovered()) { char cars[400]; carsText(e, cars, sizeof cars); ImGui::SetTooltip("Originally for: %s%s", cars[0] ? cars : "?", opponentNote); }
+            if (originalOpponents) ImGui::TextDisabled("Original opponents");
             ImGui::TableSetColumnIndex(2);
             if (typeIndex(nc.type) == 7) ImGui::TextColored(ImVec4(1.0f, 0.35f, 0.3f, 1), "%s", nc.type); else ImGui::TextUnformatted(nc.type);
             ImGui::TableSetColumnIndex(3);

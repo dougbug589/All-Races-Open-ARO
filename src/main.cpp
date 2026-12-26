@@ -25,6 +25,9 @@ static DWORD WINAPI worker(void*) {
         return 0;
     }
     if (core::cfg.menu) input::patchGame();
+    char state[MAX_PATH];
+    int stateLen = snprintf(state, sizeof state, "%sARO-state.ini", core::modDir());
+    races::loadPins(stateLen > 0 && stateLen < static_cast<int>(sizeof state) ? state : nullptr);
     races::install();
     opponents::install();
     if (core::cfg.menu) menu::start();
