@@ -26,4 +26,5 @@ https://github.com/dougbug589/All-Races-Open-ARO/releases/latest
 Bundled ASI loader (ThirteenAG):
 https://github.com/ThirteenAG/Ultimate-ASI-Loader/releases/latest
 
-AI (Claude) was used to create this mod,and testing,reporting was done by me
+Created and playtested by freemanHL. Claude assisted with the original
+implementation; Hermes Agent assisted with the v1.4.0 update.

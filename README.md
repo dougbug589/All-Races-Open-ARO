@@ -31,7 +31,7 @@ Normally each car only gets its own few races. ARO opens every race to every car
 
 ## Download
 
-Get the install ZIP from the [latest GitHub release](https://github.com/dougbug589/All-Races-Open-ARO/releases/latest), not the GitHub-generated source archives. Older builds are also available on [NFSMods](https://nfsmods.xyz/mod/8182).
+Get the install ZIP from the [latest GitHub release](https://github.com/dougbug589/All-Races-Open-ARO/releases/latest) or [NFSMods](https://nfsmods.xyz/mod/8182). Don't use the GitHub-generated source archives to install the mod.
 The ZIP includes `scripts/ARO.asi`, `scripts/ARO.ini`, and ThirteenAG's [Ultimate ASI Loader](https://github.com/ThirteenAG/Ultimate-ASI-Loader) (`dinput8.dll`).
 
 ## Install
@@ -83,12 +83,7 @@ Notes on the game internals are in `NOTES.md`
 
 ## AI use
 
-This mod was made with a lot of help from AI (Claude by Anthropic)
-
-- Claude wrote most of the code and figured out how the game handles races and opponents and wrote these docs
-- I came up with the idea and the features and decided what goes in and tested every build in game and found the bugs and checked every fix
-
-Everything here was played and tested by me but most of it was written by AI
+Created and playtested by freemanHL. Claude assisted with the original implementation; Hermes Agent assisted with the v1.4.0 update.
 
 ## Credits
 
